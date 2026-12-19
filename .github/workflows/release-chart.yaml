@@ -2,11 +2,11 @@ name: Release Helm Chart
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - 'deploy/chart/**'
-      - '.github/workflows/release-chart.yaml'
+    # The chart is published from a version tag, not as a side effect of a merge
+    # to main. Use workflow_dispatch (with a v* tag selected as the ref) to
+    # re-publish deliberately.
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions: {}

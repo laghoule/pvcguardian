@@ -4,13 +4,17 @@ on:
   push:
     branches:
       - main
+    # Nothing is published as a side effect of a merge to main. A release only
+    # happens from a version tag push, or from an explicit workflow_dispatch.
+    tags:
+      - 'v*'
   pull_request:
     branches:
       - main
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Target release tag to attach binaries to (e.g. v0.1.0)'
+        description: 'Release tag to publish, e.g. v0.1.0. Leave empty to build without publishing.'
         required: false
         default: ''
 
@@ -32,9 +36,9 @@ jobs:
       release: ${{ steps.resolve.outputs.release }}
     steps:
       - name: Checkout Code
-        # Credentials are intentionally kept here: the next step runs an
-        # authenticated `git ls-remote` against origin.
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Resolve Version
         id: resolve
@@ -69,14 +73,10 @@ jobs:
             RELEASE="true"
           elif [[ "${EVENT_NAME}" == "pull_request" ]]; then
             VERSION="dev-$(git rev-parse --short HEAD)"
+            echo "Pull request build: nothing is published"
           else
             VERSION="v${APP_VERSION}"
-            if git ls-remote --exit-code --tags origin "refs/tags/${VERSION}" >/dev/null 2>&1; then
-              echo "Tag ${VERSION} already exists, no release needed"
-            else
-              echo "Tag ${VERSION} does not exist, a release will be published"
-              RELEASE="true"
-            fi
+            echo "Branch build: nothing is published. Push tag ${VERSION} to publish a release."
           fi
 
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
@@ -107,7 +107,9 @@ jobs:
 
   build-binary:
     name: Compile Multi-Arch Binaries
-    if: needs.version.outputs.release == 'true'
+    # A manual dispatch always compiles (artifacts only); publishing stays gated
+    # on the resolved release flag.
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     needs: [test, version]
     runs-on: ubuntu-latest
     permissions:
