@@ -9,16 +9,22 @@ on:
       - '.github/workflows/release-chart.yaml'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: chart-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release-chart:
     name: Package and Publish Helm Chart
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment: release
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -28,7 +34,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
           version: v3.14.0
 
@@ -36,7 +42,7 @@ jobs:
         run: helm lint deploy/chart/pvcguardian
 
       - name: Run chart-releaser
-        uses: helm/chart-releaser-action@v1.6.0
+        uses: helm/chart-releaser-action@a917fd15b20e8b64b94d9158ad54cd6345335584 # v1.6.0
         with:
           charts_dir: deploy/chart
           config: .cr.yaml
