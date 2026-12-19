@@ -60,6 +60,10 @@ jobs:
             echo "::warning::Chart version (${CHART_VERSION}) differs from appVersion (${APP_VERSION})"
           fi
 
+          # The tag a release must carry: the chart's appVersion, with a single
+          # leading "v" (tolerates an appVersion that already starts with one).
+          EXPECTED_TAG="v${APP_VERSION#v}"
+
           RELEASE="false"
           if [[ "${EVENT_NAME}" == "workflow_dispatch" && -n "${INPUT_TAG}" ]]; then
             if [[ ! "${INPUT_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -75,8 +79,16 @@ jobs:
             VERSION="dev-$(git rev-parse --short HEAD)"
             echo "Pull request build: nothing is published"
           else
-            VERSION="v${APP_VERSION}"
-            echo "Branch build: nothing is published. Push tag ${VERSION} to publish a release."
+            VERSION="${EXPECTED_TAG}"
+            echo "Branch build: nothing is published. Push tag ${EXPECTED_TAG} to publish a release."
+          fi
+
+          # Guard: a release is named after the tag, and that tag ends up in the
+          # binaries, the GitHub release and the container image. Refuse to
+          # publish when it does not name the chart's appVersion.
+          if [[ "${RELEASE}" == "true" && "${VERSION}" != "${EXPECTED_TAG}" ]]; then
+            echo "::error::Tag ${VERSION} does not match appVersion ${APP_VERSION} in ${CHART_FILE}. Nothing is published. Set appVersion (and version) to ${VERSION#v} in the chart and re-tag, or push tag ${EXPECTED_TAG} instead."
+            exit 1
           fi
 
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
